@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/misc";
-import { Copy, Download, Wand2 } from "lucide-react";
+import { Copy, Download, Wand2, RefreshCw } from "lucide-react";
 import { loadZint, zintGenerate, type ZintBundle } from "@/lib/zint-client";
 
 const DEFAULT_SYMBOLOGY = 58; // QR Code
@@ -34,6 +34,7 @@ export default function BarcodePage() {
   const [transparent, setTransparent] = useState(false);
   const [previewUrl, setPreviewUrl] = useState("");
   const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState("");
   const lastUrl = useRef("");
 
   useEffect(() => {
@@ -101,6 +102,46 @@ export default function BarcodePage() {
     }
     const slug = (sym?.name || "barcode").toLowerCase().replace(/[^a-z0-9]+/g, "-");
     download(r.bytes, type === "png" ? "image/png" : "image/svg+xml", `${slug}.${type}`);
+  };
+
+  // Copy the barcode as a PNG: browsers' clipboards accept PNG images, not SVG.
+  const copyImage = async () => {
+    if (!zint) return;
+    const r = zintGenerate(zint, { ...options, filetype: "png" });
+    if (!r.ok || !r.bytes) {
+      setNotice(r.message || "Could not create the image.");
+      return;
+    }
+    try {
+      const blob = new Blob([r.bytes as BlobPart], { type: "image/png" });
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      setNotice("Image copied to the clipboard.");
+    } catch {
+      setNotice("Your browser blocked copying the image. Use the PNG download instead.");
+    }
+  };
+
+  const copyData = async () => {
+    try {
+      await navigator.clipboard.writeText(data);
+      setNotice("Data copied to the clipboard.");
+    } catch {
+      setNotice("Your browser blocked copying the data.");
+    }
+  };
+
+  // Back to the starting state: QR Code with its example data and default styling.
+  const resetAll = () => {
+    const s = zint?.symbologies.find((x) => x.id === DEFAULT_SYMBOLOGY);
+    setSymbologyId(DEFAULT_SYMBOLOGY);
+    setData(s?.example ?? "https://example.com");
+    setPrimary(s?.primary ?? "");
+    setScale(4);
+    setShowText(true);
+    setFg("000000");
+    setBg("FFFFFF");
+    setTransparent(false);
+    setNotice("");
   };
 
   const grouped = useMemo(() => {
@@ -243,11 +284,27 @@ export default function BarcodePage() {
                 type="button"
                 variant="outline"
                 disabled={!data}
-                onClick={() => navigator.clipboard.writeText(data).catch(() => {})}
+                onClick={copyData}
               >
                 <Copy className="mr-2 h-4 w-4" /> Copy data
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!previewUrl}
+                onClick={copyImage}
+              >
+                <Copy className="mr-2 h-4 w-4" /> Copy image
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={resetAll}
+              >
+                <RefreshCw className="mr-2 h-4 w-4" /> Reset
+              </Button>
             </div>
+            {notice && <p className="text-xs text-muted-foreground" role="status">{notice}</p>}
             {zint && <p className="text-xs text-muted-foreground">Zint engine {zint.engine.version}</p>}
           </CardContent>
         </Card>
