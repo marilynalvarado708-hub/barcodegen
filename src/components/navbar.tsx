@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { LogoMark } from "@/components/logo";
 import {
@@ -28,6 +29,9 @@ const studios = [
 export function Navbar() {
   const { user, loading, logout } = useAuth();
   const [open, setOpen] = React.useState(false);
+  const pathname = usePathname();
+  // Studio pages have their own sidebar with these links, so don't repeat them here.
+  const showStudioLinks = !pathname.startsWith("/studios");
 
   if (loading) return null;
 
@@ -40,7 +44,7 @@ export function Navbar() {
         </Link>
 
         <div className="hidden lg:flex items-center gap-4">
-          {studios.map((s) => (
+          {showStudioLinks && studios.map((s) => (
             <Link
               key={s.name}
               href={s.href}
